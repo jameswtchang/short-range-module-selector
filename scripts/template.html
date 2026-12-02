@@ -280,7 +280,7 @@ const genOf = r => Math.max(0, ...r.proto.map(p => GEN[p] || 0));
  * scope: common | RF | MCU (RF/MCU-only fields are missing on the other type → excluded)
  */
 const FILTERS = [
-  { key: "proto", label: "無線協議", kind: "all", scope: "common", get: r => r.proto },
+  { key: "proto", label: "無線協議", kind: "any", scope: "common", get: r => r.proto },  // OR: find modules with any of the selected protocols
   { key: "band", label: "頻段", kind: "all", scope: "common", get: r => r.band,
     order: ["2.4 GHz", "5 GHz", "6 GHz", "Sub-1 GHz", "UWB (6–8 GHz)"] },
   { key: "btVer", label: "藍牙版本", kind: "min", scope: "common", get: r => r.btVer,
