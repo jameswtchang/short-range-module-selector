@@ -1,0 +1,56 @@
+# Rebuild the module selector page from Notion and publish it to GitHub Pages.
+# Runs every 2 hours (minute 17 avoids the busy top of the hour) and on demand.
+name: Sync module selector
+
+on:
+  schedule:
+    - cron: "17 */2 * * *"   # UTC; every 2 hours
+  workflow_dispatch: {}       # "Run workflow" button for an immediate update
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Any failure here stops the run, so the previously published page stays online.
+      - name: Fetch Notion databases
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          RF_DS_ID: ${{ secrets.RF_DS_ID }}
+          MCU_DS_ID: ${{ secrets.MCU_DS_ID }}
+        run: python3 scripts/fetch_notion.py raw
+
+      - name: Normalize and build page
+        run: |
+          python3 scripts/normalize.py raw data.json
+          python3 scripts/build.py scripts/template.html data.json "$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')" dist/index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
