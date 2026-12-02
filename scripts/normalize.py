@@ -4,7 +4,7 @@ Normalize the raw Notion snapshots (RF / MCU Wi-Fi & Bluetooth module DBs)
 into one merged list for the selector page.
 
 - Display values keep the original Notion wording.
-- Filter keys (proto / band / iface / ...) use unified vocabularies.
+- Filter keys (proto / band / wifiIf / btIf / mcuIf / ...) use unified vocabularies.
 - The 備註 (remarks) column is intentionally dropped: the page is hosted publicly.
 
 Usage: python3 normalize.py <raw_dir> <out_json>
@@ -121,7 +121,9 @@ def norm_ifaces(vals):
                 n = "USB"
             elif u in ("UART", "HCI_UART", "USART", "EUART", "LPUART"):
                 n = "UART"
-            elif u in ("SPI", "GSPI", "SPIFORZIGBEE") or u.startswith("SPIFOR"):
+            elif u.startswith("SPIFOR"):
+                n = "SPI (Zigbee)"  # 802.15.4 radio interface, not the Wi-Fi host bus
+            elif u in ("SPI", "GSPI"):
                 n = "SPI"
             elif u == "IADC":
                 n = "ADC"
@@ -208,7 +210,8 @@ for i, r in enumerate(load("rf.json")):
         "size": r["尺寸"],
         "temps": temps,
         "certs": norm_certs(lst(r["Certification"])),
-        "iface": norm_ifaces(wifi_if + bt_if),
+        "wifiIf": norm_ifaces(wifi_if),   # RF: Wi-Fi host interface and Bluetooth interface kept separate
+        "btIf": norm_ifaces(bt_if),
         "rate": rate_mbps(r["最高傳輸速率"]),
         "bw": int(r["最大帶寬"].split()[0]) if r["最大帶寬"] else None,
         "mimo": r["Wi-Fi 天線"].replace("×", "x").replace(" ", "") if r["Wi-Fi 天線"] else None,
@@ -256,7 +259,7 @@ for i, r in enumerate(load("mcu.json")):
         "size": r["尺寸"],
         "temps": temps,
         "certs": norm_certs(lst(r["認證"])),
-        "iface": norm_ifaces(lst(r["接口類型"])),
+        "mcuIf": norm_ifaces(lst(r["接口類型"])),  # MCU: peripheral interfaces (接口類型)
         "rate": rate_mbps(r["最高速率"]),
         "flash": max(flash) if flash else None,
         "sram": max(sram) if sram else None,
@@ -274,7 +277,7 @@ for i, r in enumerate(load("mcu.json")):
             "SRAM": lst(r["SRAM"]),
             "pSRAM": lst(r["pSRAM"]),
             "ROM": r["ROM"],
-            "介面": lst(r["接口類型"]),
+            "接口類型": lst(r["接口類型"]),
             "天線類型": lst(r["天線類型"]),
         },
     }
