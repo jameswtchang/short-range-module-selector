@@ -375,11 +375,14 @@ function matchSearch(r) {
   const hay = [r.model, r.chipset, r.vendor, r.core, r.type].filter(Boolean).join(" ").toLowerCase();
   return state.q.toLowerCase().split(/\s+/).filter(Boolean).every(t => hay.includes(t));
 }
+// A filter is "in scope" unless it belongs to the other module type than the one picked top-left.
+// Out-of-scope filters are hidden and ignored (not removed), so switching back to 全部 restores them.
+const inScope = key => { const s = FDEF[key].scope; return state.type === "all" || s === "common" || s === state.type; };
 function passes(r, skipKey) {
   if (state.type !== "all" && r.type !== state.type) return false;
   if (!matchSearch(r)) return false;
   for (const k of state.active) {
-    if (k === skipKey || !isSet(k)) continue;
+    if (k === skipKey || !isSet(k) || !inScope(k)) continue;
     if (!matchOne(r, k, state.sel[k])) return false;
   }
   return true;
@@ -403,8 +406,7 @@ function optCount(key, opt, base) {
 /* ===================== rendering: header ===================== */
 function renderTypeSeg() {
   const seg = $("#typeSeg");
-  const base = DATA.filter(r => { const t = state.type; state.type = "all"; const ok = passes(r); state.type = t; return ok; });
-  const n = t => base.filter(r => t === "all" || r.type === t).length;
+  const n = t => { const cur = state.type; state.type = t; const c = DATA.filter(r => passes(r)).length; state.type = cur; return c; };
   seg.innerHTML = [["all", "全部"], ["RF", "RF"], ["MCU", "MCU"]]
     .map(([v, l]) => `<button data-t="${v}" class="${state.type === v ? "on" : ""}">${l}<span class="n">${n(v)}</span></button>`).join("");
 }
@@ -416,9 +418,10 @@ function optKey(o) { return Array.isArray(o) ? o.join(",") : String(o); }
 
 function renderPanels() {
   const box = $("#panels");
-  $("#emptyHint").hidden = state.active.length > 0;
+  const visible = state.active.filter(inScope);
+  $("#emptyHint").hidden = visible.length > 0;
   $("#clearAll").hidden = state.active.length === 0 && !state.q && state.type === "all";
-  box.innerHTML = state.active.map(key => {
+  box.innerHTML = visible.map(key => {
     const f = FDEF[key];
     const base = DATA.filter(r => passes(r, key));
     const sel = state.sel[key];
@@ -444,7 +447,7 @@ function renderPanels() {
 function renderMenu() {
   const groups = [["common", "共用條件", "RF + MCU 都適用"], ["RF", "RF 模組專用", "只篩 RF 模組"], ["MCU", "MCU 模組專用", "只篩 MCU 模組"]];
   $("#addMenu").innerHTML = groups.map(([g, title, desc]) => {
-    const items = FILTERS.filter(f => f.scope === g && !state.active.includes(f.key));
+    const items = FILTERS.filter(f => f.scope === g && !state.active.includes(f.key) && inScope(f.key));
     if (!items.length) return "";
     return `<h3 class="${g.toLowerCase()}"><span class="dot"></span>${title}<small>${desc}</small></h3>` + items.map(f => `<button data-add="${f.key}"><span>${esc(f.label)}</span><small>${kindHint[f.kind]}</small></button>`).join("");
   }).join("") || `<div class="empty-hint">所有條件都已加入</div>`;
@@ -455,7 +458,7 @@ function renderChips() {
   if (state.q) chips.push({ t: `搜尋：${state.q}`, rm: "q" });
   if (state.type !== "all") chips.push({ t: `類型：${state.type}`, rm: "type" });
   for (const k of state.active) {
-    if (!isSet(k)) continue;
+    if (!isSet(k) || !inScope(k)) continue;
     const f = FDEF[k], v = state.sel[k];
     if (v instanceof Set) for (const o of v) chips.push({ t: `${f.label}：${optLabel(f, o)}`, rm: k, o: optKey(o) });
     else chips.push({ t: `${f.label}：${optLabel(f, v)}`, rm: k });
