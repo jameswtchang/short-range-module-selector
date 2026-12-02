@@ -67,13 +67,24 @@
     margin-top: 6px; background: #fff; border: 1px solid var(--line-2);
     border-radius: var(--radius); box-shadow: 0 4px 16px rgba(20,30,50,.10); padding: 8px;
   }
-  .menu h3 { font-size: 12px; color: var(--faint); margin: 8px 8px 4px; font-weight: 600; }
+  /* group headers in the add-filter menu: colour-coded bands (common = grey, RF = blue, MCU = green) */
+  .menu h3 { font-size: 13px; font-weight: 700; margin: 12px 0 4px; padding: 7px 10px; border-radius: 6px; display: flex; align-items: center; gap: 8px; }
+  .menu h3:first-child { margin-top: 0; }
+  .menu h3 .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
+  .menu h3 small { margin-left: auto; font-size: 11px; font-weight: 500; opacity: .85; }
+  .menu h3.common { background: #eceff3; color: #3a4556; }
+  .menu h3.rf { background: var(--rf-soft); color: var(--rf); }
+  .menu h3.mcu { background: var(--mcu-soft); color: var(--mcu); }
   .menu button { display: flex; width: 100%; justify-content: space-between; align-items: center; border: 0; background: none; padding: 7px 8px; border-radius: 6px; text-align: left; }
   .menu button:hover { background: var(--accent-soft); }
   .menu button small { color: var(--faint); }
   .empty-hint { color: var(--faint); font-size: 13px; padding: 14px 4px; line-height: 1.7; }
 
   .fpanel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  /* left colour bar on each added filter panel shows which module type it applies to */
+  .fpanel.scope-common { border-left: 4px solid #c3c9d2; }
+  .fpanel.scope-rf { border-left: 4px solid var(--rf); }
+  .fpanel.scope-mcu { border-left: 4px solid var(--mcu); }
   .fpanel-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   .fpanel-h b { font-size: 14px; }
   .fpanel-h .mode { font-size: 11px; color: var(--faint); }
@@ -423,7 +434,7 @@ function renderPanels() {
                 ${esc(optLabel(f, o))}<span class="c">${n}</span></button>`;
     }).join("");
     const scope = f.scope === "common" ? "" : `<span class="scope ${f.scope.toLowerCase()}">僅 ${f.scope}</span>`;
-    return `<div class="fpanel" data-k="${key}">
+    return `<div class="fpanel scope-${f.scope.toLowerCase()}" data-k="${key}">
       <div class="fpanel-h"><b>${esc(f.label)}</b>${scope}<span class="mode">${kindHint[f.kind]}</span>
         <span class="sp"></span><button class="x" title="移除條件" data-rm="${key}">×</button></div>
       <div class="opts">${pills}</div></div>`;
@@ -431,11 +442,11 @@ function renderPanels() {
 }
 
 function renderMenu() {
-  const groups = [["common", "共用條件"], ["RF", "RF 模組專用"], ["MCU", "MCU 模組專用"]];
-  $("#addMenu").innerHTML = groups.map(([g, title]) => {
+  const groups = [["common", "共用條件", "RF + MCU 都適用"], ["RF", "RF 模組專用", "只篩 RF 模組"], ["MCU", "MCU 模組專用", "只篩 MCU 模組"]];
+  $("#addMenu").innerHTML = groups.map(([g, title, desc]) => {
     const items = FILTERS.filter(f => f.scope === g && !state.active.includes(f.key));
     if (!items.length) return "";
-    return `<h3>${title}</h3>` + items.map(f => `<button data-add="${f.key}"><span>${esc(f.label)}</span><small>${kindHint[f.kind]}</small></button>`).join("");
+    return `<h3 class="${g.toLowerCase()}"><span class="dot"></span>${title}<small>${desc}</small></h3>` + items.map(f => `<button data-add="${f.key}"><span>${esc(f.label)}</span><small>${kindHint[f.kind]}</small></button>`).join("");
   }).join("") || `<div class="empty-hint">所有條件都已加入</div>`;
 }
 
