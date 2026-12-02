@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Internal tool: ask search engines not to index or follow -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="googlebot" content="noindex, nofollow, noarchive">
+<title>短距模組選型</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6eb; --line-2: #d3d8df;
+    --text: #1c2330; --muted: #5d6879; --faint: #8a94a3;
+    --accent: #2f5bd3; --accent-soft: #e8eefc; --accent-ink: #1f46b0;
+    --rf: #2f5bd3; --rf-soft: #e8eefc; --mcu: #0f8a6c; --mcu-soft: #e3f4ef;
+    --warn-soft: #fff6e0; --diff: #fff4d6;
+    --radius: 10px; --shadow: 0 1px 2px rgba(20,30,50,.06), 0 2px 8px rgba(20,30,50,.05);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input, select { font: inherit; color: inherit; }
+
+  /* ---------- header ---------- */
+  header.top {
+    position: sticky; top: 0; z-index: 20; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 16px; padding: 12px 24px; flex-wrap: wrap;
+  }
+  .brand { display: flex; flex-direction: column; min-width: 180px; }
+  .brand h1 { font-size: 18px; margin: 0; letter-spacing: .02em; }
+  .brand span { font-size: 12px; color: var(--faint); }
+  .search { flex: 1; min-width: 220px; position: relative; }
+  .search input {
+    width: 100%; padding: 9px 12px 9px 34px; border: 1px solid var(--line-2); border-radius: 8px; background: #fbfcfd; outline: none;
+  }
+  .search input:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px var(--accent-soft); }
+  .search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--faint); }
+  .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; background: #fff; }
+  .seg button { border: 0; background: transparent; padding: 7px 14px; color: var(--muted); border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .seg button .n { font-size: 12px; opacity: .75; margin-left: 4px; }
+
+  /* ---------- layout ---------- */
+  main { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 20px; padding: 20px 24px 120px; max-width: 1600px; margin: 0 auto; }
+  aside.filters { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow: auto; padding-right: 4px; }
+  @media (max-width: 920px) {
+    main { grid-template-columns: 1fr; padding: 16px 12px 120px; }
+    aside.filters { position: static; max-height: none; }
+    header.top { padding: 10px 12px; position: static; }
+  }
+
+  /* ---------- filter sidebar ---------- */
+  .side-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .side-head h2 { font-size: 14px; margin: 0; color: var(--muted); font-weight: 600; }
+  .link { border: 0; background: none; color: var(--accent); padding: 2px 4px; font-size: 13px; }
+  .link:hover { text-decoration: underline; }
+  .add-wrap { position: relative; margin-bottom: 12px; }
+  .btn-add {
+    width: 100%; border: 1.5px dashed var(--line-2); background: #fff; border-radius: var(--radius); padding: 10px; color: var(--accent-ink); font-weight: 600;
+  }
+  .btn-add:hover { border-color: var(--accent); background: var(--accent-soft); }
+  /* Inline (not absolute): the sidebar scrolls, so a floating menu would be clipped into a tiny box */
+  .menu {
+    margin-top: 6px; background: #fff; border: 1px solid var(--line-2);
+    border-radius: var(--radius); box-shadow: 0 4px 16px rgba(20,30,50,.10); padding: 8px;
+  }
+  .menu h3 { font-size: 12px; color: var(--faint); margin: 8px 8px 4px; font-weight: 600; }
+  .menu button { display: flex; width: 100%; justify-content: space-between; align-items: center; border: 0; background: none; padding: 7px 8px; border-radius: 6px; text-align: left; }
+  .menu button:hover { background: var(--accent-soft); }
+  .menu button small { color: var(--faint); }
+  .empty-hint { color: var(--faint); font-size: 13px; padding: 14px 4px; line-height: 1.7; }
+
+  .fpanel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  .fpanel-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .fpanel-h b { font-size: 14px; }
+  .fpanel-h .mode { font-size: 11px; color: var(--faint); }
+  .fpanel-h .sp { flex: 1; }
+  .fpanel-h .x { border: 0; background: none; color: var(--faint); font-size: 18px; line-height: 1; padding: 0 4px; }
+  .fpanel-h .x:hover { color: #c0392b; }
+  .scope { font-size: 11px; padding: 1px 6px; border-radius: 4px; }
+  .scope.rf { background: var(--rf-soft); color: var(--rf); }
+  .scope.mcu { background: var(--mcu-soft); color: var(--mcu); }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .opt {
+    border: 1px solid var(--line-2); background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center;
+  }
+  .opt .c { font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .opt:hover:not(:disabled) { border-color: var(--accent); }
+  .opt.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .opt.on .c { color: rgba(255,255,255,.8); }
+  .opt:disabled { opacity: .38; cursor: not-allowed; }
+
+  /* ---------- results ---------- */
+  .res-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .res-head .count { font-size: 15px; }
+  .res-head .count b { font-size: 20px; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+  .res-head .sp { flex: 1; }
+  .res-head select { border: 1px solid var(--line-2); border-radius: 8px; padding: 6px 8px; background: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); color: var(--accent-ink); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 12px; }
+  .chip button { border: 0; background: none; color: inherit; font-size: 14px; line-height: 1; padding: 0 5px; opacity: .7; }
+  .chip button:hover { opacity: 1; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: border-color .12s, transform .12s;
+  }
+  .card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .card.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow); }
+  .card-top { display: flex; align-items: flex-start; gap: 8px; }
+  .model { font-family: var(--mono); font-weight: 700; font-size: 16px; letter-spacing: .01em; }
+  .badge { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px; margin-top: 3px; }
+  .badge.RF { background: var(--rf-soft); color: var(--rf); }
+  .badge.MCU { background: var(--mcu-soft); color: var(--mcu); }
+  .card-top .sp { flex: 1; }
+  .pick { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; background: #fff; }
+  .pick input { margin: 0; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tag { font-size: 12px; padding: 1px 7px; border-radius: 4px; background: #f0f2f5; color: #3a4556; }
+  .tag.p { background: #eef1fb; color: #2d438f; }
+  .tag.os { background: var(--warn-soft); color: #7a5a00; }
+  .kv { display: grid; grid-template-columns: 64px 1fr; gap: 2px 8px; font-size: 13px; }
+  .kv dt { color: var(--faint); }
+  .kv dd { margin: 0; color: #2b3444; overflow-wrap: anywhere; }
+
+  table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: 13px; }
+  .tbl-wrap { overflow-x: auto; border-radius: var(--radius); box-shadow: var(--shadow); }
+  .tbl th, .tbl td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+  .tbl th { background: #f2f4f7; color: var(--muted); font-weight: 600; position: sticky; top: 0; }
+  .tbl tbody tr { cursor: pointer; }
+  .tbl tbody tr:hover { background: #f7f9fe; }
+  .tbl td.wrap { white-space: normal; min-width: 160px; }
+
+  .none { text-align: center; padding: 48px 12px; color: var(--muted); background: var(--panel); border: 1px dashed var(--line-2); border-radius: var(--radius); }
+
+  /* ---------- drawer / modal ---------- */
+  .scrim { position: fixed; inset: 0; background: rgba(15,22,35,.35); z-index: 40; }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); background: #fff; z-index: 41; box-shadow: -8px 0 32px rgba(15,22,35,.18);
+    display: flex; flex-direction: column;
+  }
+  .drawer-h, .modal-h { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .drawer-h .sp, .modal-h .sp { flex: 1; }
+  .close { border: 0; background: #f0f2f5; border-radius: 8px; width: 32px; height: 32px; font-size: 18px; }
+  .drawer-b { padding: 8px 20px 24px; overflow: auto; }
+  .spec { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .spec th { width: 120px; text-align: left; color: var(--muted); font-weight: 500; padding: 8px 8px 8px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .spec td { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  .spec tr.sec th { color: var(--text); font-weight: 700; padding-top: 18px; border-bottom: 2px solid var(--line-2); }
+  .dash { color: var(--faint); }
+
+  .modal { position: fixed; inset: 4vh 3vw; background: #fff; z-index: 41; border-radius: 14px; display: flex; flex-direction: column; box-shadow: 0 16px 48px rgba(15,22,35,.25); }
+  .modal-b { overflow: auto; padding: 0 20px 20px; }
+  .cmp { border-collapse: separate; border-spacing: 0; font-size: 13px; min-width: 100%; }
+  .cmp th, .cmp td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .cmp thead th { position: sticky; top: 0; background: #fff; z-index: 1; border-bottom: 2px solid var(--line-2); }
+  .cmp tbody th { color: var(--muted); font-weight: 500; white-space: nowrap; position: sticky; left: 0; background: #fff; }
+  .cmp td { min-width: 180px; }
+  .cmp tr.diff td { background: var(--diff); }
+  .cmp tr.same td { color: var(--faint); }
+  .legend { font-size: 12px; color: var(--muted); display: flex; gap: 12px; align-items: center; }
+  .legend i { display: inline-block; width: 12px; height: 12px; background: var(--diff); border: 1px solid #f0dca0; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+  .toggle { font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+
+  .cbar {
+    position: fixed; left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: 16px; z-index: 35; background: #1c2330; color: #fff; border-radius: 12px;
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; box-shadow: 0 10px 30px rgba(15,22,35,.3); max-width: calc(100vw - 24px); flex-wrap: wrap;
+  }
+  .cbar .it { background: rgba(255,255,255,.12); border-radius: 6px; padding: 3px 4px 3px 9px; font-family: var(--mono); font-size: 13px; display: inline-flex; align-items: center; gap: 2px; }
+  .cbar .it button { border: 0; background: none; color: #fff; opacity: .7; padding: 0 5px; }
+  .cbar .go { border: 0; background: var(--accent); color: #fff; border-radius: 8px; padding: 7px 14px; font-weight: 600; }
+  .cbar .go:disabled { opacity: .5; cursor: not-allowed; }
+  .cbar .clr { border: 0; background: none; color: #c9d1de; font-size: 13px; }
+
+  footer { max-width: 1600px; margin: 0 auto; padding: 0 24px 32px; color: var(--faint); font-size: 12px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <h1>短距模組選型</h1>
+    <span>Wi-Fi／Bluetooth／Sub-GHz 模組（RF + MCU）· 資料快照 <span id="snap"></span></span>
+  </div>
+  <div class="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="搜尋型號、晶片組、晶片廠、MCU core…" autocomplete="off">
+  </div>
+  <div class="seg" id="typeSeg" role="tablist" aria-label="模組類型"></div>
+</header>
+
+<main>
+  <aside class="filters">
+    <div class="side-head">
+      <h2>篩選條件</h2>
+      <button class="link" id="clearAll" hidden>清除全部</button>
+    </div>
+    <div class="add-wrap">
+      <button class="btn-add" id="addBtn" aria-haspopup="true">＋ 新增條件</button>
+      <div class="menu" id="addMenu" hidden></div>
+    </div>
+    <div id="panels"></div>
+    <div class="empty-hint" id="emptyHint">
+      客戶需求有幾項，就加幾個條件。<br>
+      每個選項旁的數字是「加上它之後還剩幾顆」，0 顆的選項會變灰。
+    </div>
+  </aside>
+
+  <section>
+    <div class="res-head">
+      <div class="count">符合 <b id="nRes">0</b> / <span id="nAll">0</span> 顆</div>
+      <div class="sp"></div>
+      <div class="seg" id="viewSeg">
+        <button data-v="card" class="on">卡片</button><button data-v="table">表格</button>
+      </div>
+      <select id="sort" aria-label="排序">
+        <option value="model">排序：型號</option>
+        <option value="wifi">排序：Wi-Fi 世代（新→舊）</option>
+        <option value="bt">排序：藍牙版本（高→低）</option>
+        <option value="rate">排序：最高速率（高→低）</option>
+      </select>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="results"></div>
+  </section>
+</main>
+
+<footer>
+  資料來源：Notion「RF-WiFi & Bluetooth 模組規格」「MCU-WiFi & Bluetooth 模組規格」快照。
+  認證欄位可能包含「規劃中／進行中」項目，報價或承諾前請以最新規格書確認。僅供內部選型參考，請勿外傳。
+</footer>
+
+<div class="cbar" id="cbar" hidden></div>
+<div id="overlay"></div>
+
+<script>
+/* ===================== data ===================== */
+const DATA = /*__DATA__*/[];
+const SNAPSHOT = "/*__SNAPSHOT__*/";
+
+/* ===================== helpers ===================== */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dash = '<span class="dash">—</span>';
+const join = (a, sep = " / ") => (a && a.length ? esc(a.join(sep)) : dash);
+const fmtKB = kb => kb == null ? null : kb >= 1024 ? `${+(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+const fmtRate = m => m == null ? null : m >= 1000 ? `${+(m / 1000).toFixed(1)} Gbps` : `${m} Mbps`;
+const fmtTemp = t => `${t[0]} ~ ${t[1] > 0 ? "+" : ""}${t[1]} °C`;
+const tempsStr = r => r.temps.length ? r.temps.map(fmtTemp).join("；") : null;
+const bandShort = b => b.map(x => x.replace(" GHz", "")).join(" / ") + (b.some(x => /GHz/.test(x)) ? "" : "");
+
+// Wi-Fi generation rank used for sorting
+const GEN = { "Wi-Fi 7": 7, "Wi-Fi 6E": 6.5, "Wi-Fi 6": 6, "Wi-Fi 5": 5, "Wi-Fi 4": 4, "Wi-Fi HaLow": 3 };
+const genOf = r => Math.max(0, ...r.proto.map(p => GEN[p] || 0));
+
+/* ===================== filter definitions =====================
+ * kind:
+ *   all  – multi-select, the module must have every selected value
+ *   any  – multi-select, the module must have at least one selected value
+ *   min  – single-select threshold (value >= option)
+ *   temp – single-select, module must cover the selected range
+ *   bool – on/off
+ * scope: common | RF | MCU (RF/MCU-only fields are missing on the other type → excluded)
+ */
+const FILTERS = [
+  { key: "proto", label: "無線協議", kind: "all", scope: "common", get: r => r.proto },
+  { key: "band", label: "頻段", kind: "all", scope: "common", get: r => r.band,
+    order: ["2.4 GHz", "5 GHz", "6 GHz", "Sub-1 GHz", "UWB (6–8 GHz)"] },
+  { key: "btVer", label: "藍牙版本", kind: "min", scope: "common", get: r => r.btVer,
+    opts: [4.2, 5.0, 5.1, 5.2, 5.3, 5.4, 6.0], fmt: v => `≥ ${v.toFixed(1)}` },
+  { key: "btMode", label: "藍牙模式", kind: "all", scope: "common", get: r => r.btMode,
+    order: ["Classic", "BLE", "LE Audio", "BLE Mesh"] },
+  { key: "temp", label: "工作溫度", kind: "temp", scope: "common", get: r => r.temps,
+    opts: [[0, 70], [-20, 70], [-20, 80], [-30, 85], [-40, 85], [-40, 105]], fmt: v => `涵蓋 ${fmtTemp(v)}` },
+  { key: "certs", label: "認證", kind: "all", scope: "common", get: r => r.certs,
+    order: ["CE", "FCC", "IC", "SRRC", "RCM", "TELEC", "JATE", "KC", "Anatel", "UKCA", "RoHS", "Bluetooth", "Thread", "Matter", "Wi-SUN FAN 1.1"] },
+  { key: "iface", label: "介面", kind: "all", scope: "common", get: r => r.iface,
+    order: ["PCIe", "SDIO", "USB", "UART", "SPI", "I2C", "I2S", "PCM", "ADC", "PWM", "GPIO"] },
+  { key: "vendor", label: "晶片廠", kind: "any", scope: "common", get: r => r.vendor ? [r.vendor] : [] },
+  { key: "pkg", label: "封裝", kind: "any", scope: "common", get: r => r.pkg ? [r.pkg] : [], order: ["LCC", "LGA", "M.2"] },
+  { key: "rate", label: "最高速率", kind: "min", scope: "common", get: r => r.rate,
+    opts: [50, 150, 300, 600, 1200, 2400, 5000], fmt: v => `≥ ${fmtRate(v)}` },
+  // RF only
+  { key: "mimo", label: "Wi-Fi 天線（MIMO）", kind: "any", scope: "RF", get: r => r.mimo ? [r.mimo] : [], order: ["1x1", "2x2", "2x2+2x2"] },
+  { key: "bw", label: "最大帶寬", kind: "min", scope: "RF", get: r => r.bw, opts: [40, 80, 160, 320], fmt: v => `≥ ${v} MHz` },
+  { key: "dbs", label: "雙頻並發（DBS/HBS）", kind: "all", scope: "RF", get: r => r.dbs || [] },
+  { key: "os", label: "作業系統", kind: "all", scope: "RF", get: r => r.os || [], order: ["Linux", "Android", "Windows 11"] },
+  // MCU only
+  { key: "flash", label: "Flash", kind: "min", scope: "MCU", get: r => r.flash,
+    opts: [512, 1024, 2048, 4096, 8192, 16384], fmt: v => `≥ ${fmtKB(v)}` },
+  { key: "sram", label: "SRAM", kind: "min", scope: "MCU", get: r => r.sram,
+    opts: [64, 256, 512, 1024], fmt: v => `≥ ${fmtKB(v)}` },
+  { key: "psram", label: "pSRAM", kind: "bool", scope: "MCU", get: r => r.psram, fmt: () => "需要 pSRAM" },
+  { key: "ant", label: "天線形式", kind: "any", scope: "MCU", get: r => r.ant || [] },
+];
+const FDEF = Object.fromEntries(FILTERS.map(f => [f.key, f]));
+
+// option lists for multi-select filters are derived from the data
+for (const f of FILTERS) {
+  if (f.kind !== "all" && f.kind !== "any") continue;
+  const seen = new Map();
+  for (const r of DATA) if (f.scope === "common" || r.type === f.scope) for (const v of f.get(r)) seen.set(v, (seen.get(v) || 0) + 1);
+  const order = f.order || [];
+  f.opts = [...seen.keys()].sort((a, b) => {
+    const ia = order.indexOf(a), ib = order.indexOf(b);
+    if (ia >= 0 || ib >= 0) return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+    return seen.get(b) - seen.get(a) || String(a).localeCompare(String(b));
+  });
+}
+
+/* ===================== state ===================== */
+const state = {
+  type: "all",            // all | RF | MCU
+  q: "",
+  active: [],             // filter keys in the order they were added
+  sel: {},                // key -> Set (all/any) | value (min/temp) | true (bool)
+  view: "card",
+  sort: "model",
+  picked: [],             // record ids for comparison (max 4)
+};
+const MAX_CMP = 4;
+
+/* ===================== matching ===================== */
+function matchOne(r, key, val) {
+  const f = FDEF[key];
+  if (f.scope !== "common" && r.type !== f.scope) return false;
+  const v = f.get(r);
+  switch (f.kind) {
+    case "all": return [...val].every(x => v.includes(x));
+    case "any": return val.size === 0 || [...val].some(x => v.includes(x));
+    case "min": return v != null && v >= val - 1e-9;
+    case "temp": return v.some(t => t[0] <= val[0] && t[1] >= val[1]);
+    case "bool": return !!v;
+  }
+  return true;
+}
+const isSet = key => {
+  const v = state.sel[key];
+  return v instanceof Set ? v.size > 0 : v != null && v !== false;
+};
+function matchSearch(r) {
+  if (!state.q) return true;
+  const hay = [r.model, r.chipset, r.vendor, r.core, r.type].filter(Boolean).join(" ").toLowerCase();
+  return state.q.toLowerCase().split(/\s+/).filter(Boolean).every(t => hay.includes(t));
+}
+function passes(r, skipKey) {
+  if (state.type !== "all" && r.type !== state.type) return false;
+  if (!matchSearch(r)) return false;
+  for (const k of state.active) {
+    if (k === skipKey || !isSet(k)) continue;
+    if (!matchOne(r, k, state.sel[k])) return false;
+  }
+  return true;
+}
+const results = () => DATA.filter(r => passes(r));
+
+/* count of modules left if option `opt` were applied to filter `key` */
+function optCount(key, opt, base) {
+  const f = FDEF[key];
+  let val;
+  if (f.kind === "all" || f.kind === "any") {
+    const cur = new Set(state.sel[key] || []);
+    if (f.kind === "any") { val = new Set([opt]); }      // count for this option alone
+    else { cur.add(opt); val = cur; }
+  } else val = opt;
+  let n = 0;
+  for (const r of base) if (matchOne(r, key, val)) n++;
+  return n;
+}
+
+/* ===================== rendering: header ===================== */
+function renderTypeSeg() {
+  const seg = $("#typeSeg");
+  const base = DATA.filter(r => { const t = state.type; state.type = "all"; const ok = passes(r); state.type = t; return ok; });
+  const n = t => base.filter(r => t === "all" || r.type === t).length;
+  seg.innerHTML = [["all", "全部"], ["RF", "RF"], ["MCU", "MCU"]]
+    .map(([v, l]) => `<button data-t="${v}" class="${state.type === v ? "on" : ""}">${l}<span class="n">${n(v)}</span></button>`).join("");
+}
+
+/* ===================== rendering: filters ===================== */
+const kindHint = { all: "需全部符合", any: "任一符合", min: "門檻", temp: "需涵蓋", bool: "" };
+function optLabel(f, o) { return f.fmt ? f.fmt(o) : o; }
+function optKey(o) { return Array.isArray(o) ? o.join(",") : String(o); }
+
+function renderPanels() {
+  const box = $("#panels");
+  $("#emptyHint").hidden = state.active.length > 0;
+  $("#clearAll").hidden = state.active.length === 0 && !state.q && state.type === "all";
+  box.innerHTML = state.active.map(key => {
+    const f = FDEF[key];
+    const base = DATA.filter(r => passes(r, key));
+    const sel = state.sel[key];
+    const opts = f.kind === "bool" ? [true] : f.opts;
+    const pills = opts.map(o => {
+      let on;
+      if (f.kind === "all" || f.kind === "any") on = sel && sel.has(o);
+      else if (f.kind === "bool") on = sel === true;
+      else on = sel != null && optKey(sel) === optKey(o);
+      const n = optCount(key, o, base);
+      const dis = !on && n === 0;
+      return `<button class="opt ${on ? "on" : ""}" data-k="${key}" data-o="${esc(optKey(o))}" ${dis ? "disabled" : ""}>
+                ${esc(optLabel(f, o))}<span class="c">${n}</span></button>`;
+    }).join("");
+    const scope = f.scope === "common" ? "" : `<span class="scope ${f.scope.toLowerCase()}">僅 ${f.scope}</span>`;
+    return `<div class="fpanel" data-k="${key}">
+      <div class="fpanel-h"><b>${esc(f.label)}</b>${scope}<span class="mode">${kindHint[f.kind]}</span>
+        <span class="sp"></span><button class="x" title="移除條件" data-rm="${key}">×</button></div>
+      <div class="opts">${pills}</div></div>`;
+  }).join("");
+}
+
+function renderMenu() {
+  const groups = [["common", "共用條件"], ["RF", "RF 模組專用"], ["MCU", "MCU 模組專用"]];
+  $("#addMenu").innerHTML = groups.map(([g, title]) => {
+    const items = FILTERS.filter(f => f.scope === g && !state.active.includes(f.key));
+    if (!items.length) return "";
+    return `<h3>${title}</h3>` + items.map(f => `<button data-add="${f.key}"><span>${esc(f.label)}</span><small>${kindHint[f.kind]}</small></button>`).join("");
+  }).join("") || `<div class="empty-hint">所有條件都已加入</div>`;
+}
+
+function renderChips() {
+  const chips = [];
+  if (state.q) chips.push({ t: `搜尋：${state.q}`, rm: "q" });
+  if (state.type !== "all") chips.push({ t: `類型：${state.type}`, rm: "type" });
+  for (const k of state.active) {
+    if (!isSet(k)) continue;
+    const f = FDEF[k], v = state.sel[k];
+    if (v instanceof Set) for (const o of v) chips.push({ t: `${f.label}：${optLabel(f, o)}`, rm: k, o: optKey(o) });
+    else chips.push({ t: `${f.label}：${optLabel(f, v)}`, rm: k });
+  }
+  $("#chips").innerHTML = chips.map(c =>
+    `<span class="chip">${esc(c.t)}<button data-chip="${c.rm}" data-o="${esc(c.o ?? "")}" title="移除">×</button></span>`).join("");
+}
+
+/* ===================== rendering: results ===================== */
+function sorted(list) {
+  const by = {
+    model: (a, b) => a.model.localeCompare(b.model),
+    wifi: (a, b) => genOf(b) - genOf(a) || (b.rate || 0) - (a.rate || 0) || a.model.localeCompare(b.model),
+    bt: (a, b) => (b.btVer || 0) - (a.btVer || 0) || a.model.localeCompare(b.model),
+    rate: (a, b) => (b.rate || 0) - (a.rate || 0) || a.model.localeCompare(b.model),
+  }[state.sort];
+  return [...list].sort(by);
+}
+
+function cardHTML(r) {
+  const picked = state.picked.includes(r.id);
+  const tags = [
+    ...r.proto.map(p => `<span class="tag p">${esc(p)}</span>`),
+    r.band.length ? `<span class="tag">${esc(r.band.join(" / "))}</span>` : "",
+    r.btVer ? `<span class="tag">BT ${r.btVer.toFixed(1)}${r.btMode.includes("Classic") ? "" : r.btMode.includes("BLE") ? " (BLE)" : ""}</span>` : "",
+    ...(r.type === "RF" && r.os && r.os.length ? [`<span class="tag os">${esc(r.os.join(" / "))}</span>`] : []),
+  ].join("");
+  const rows = [
+    ["封裝", [r.pkg, r.size].filter(Boolean).join(" · ") || null],
+    ["溫度", tempsStr(r)],
+    ["介面", r.iface.length ? r.iface.slice(0, 6).join(", ") + (r.iface.length > 6 ? " …" : "") : null],
+    r.type === "RF"
+      ? ["Wi-Fi", [r.mimo, r.bw ? `${r.bw} MHz` : null, fmtRate(r.rate)].filter(Boolean).join(" · ") || null]
+      : ["記憶體", [r.flash ? `Flash ${fmtKB(r.flash)}` : null, r.sram ? `SRAM ${fmtKB(r.sram)}` : null, r.psram ? "pSRAM" : null].filter(Boolean).join(" · ") || null],
+  ];
+  return `<article class="card ${picked ? "picked" : ""}" data-id="${r.id}">
+    <div class="card-top"><span class="model">${esc(r.model)}</span><span class="badge ${r.type}">${r.type}</span>
+      <span class="sp"></span><label class="pick" data-stop><input type="checkbox" data-pick="${r.id}" ${picked ? "checked" : ""}>比較</label></div>
+    <div class="sub">${esc([r.vendor, r.chipset].filter(Boolean).join(" · ") || "晶片未載明")}</div>
+    <div class="tags">${tags}</div>
+    <dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v ? esc(v) : dash}</dd>`).join("")}</dl>
+  </article>`;
+}
+
+function tableHTML(list) {
+  const head = ["型號", "類型", "晶片廠 · 晶片組", "協議", "頻段", "藍牙", "溫度", "封裝", "尺寸", "介面"];
+  const body = list.map(r => `<tr data-id="${r.id}">
+      <td><span class="model" style="font-size:13px">${esc(r.model)}</span></td>
+      <td><span class="badge ${r.type}">${r.type}</span></td>
+      <td>${esc([r.vendor, r.chipset].filter(Boolean).join(" · ")) || dash}</td>
+      <td>${join(r.proto, ", ")}</td>
+      <td>${join(r.band, ", ")}</td>
+      <td>${r.btVer ? `${r.btVer.toFixed(1)} ${esc(r.btMode.join("/"))}` : dash}</td>
+      <td>${esc(tempsStr(r)) || dash}</td>
+      <td>${esc(r.pkg) || dash}</td>
+      <td>${esc(r.size) || dash}</td>
+      <td class="wrap">${join(r.iface, ", ")}</td></tr>`).join("");
+  return `<div class="tbl-wrap"><table class="tbl"><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function renderResults() {
+  const list = sorted(results());
+  $("#nRes").textContent = list.length;
+  $("#nAll").textContent = DATA.length;
+  const box = $("#results");
+  if (!list.length) {
+    box.innerHTML = `<div class="none">沒有符合的模組。<br>試著移除一個條件，或放寬門檻。</div>`;
+    return;
+  }
+  box.innerHTML = state.view === "card" ? `<div class="grid">${list.map(cardHTML).join("")}</div>` : tableHTML(list);
+}
+
+function renderCompareBar() {
+  const bar = $("#cbar");
+  bar.hidden = state.picked.length === 0;
+  if (bar.hidden) return;
+  const byId = Object.fromEntries(DATA.map(r => [r.id, r]));
+  bar.innerHTML = `<span style="font-size:13px;color:#c9d1de">比較（最多 ${MAX_CMP}）</span>` +
+    state.picked.map(id => `<span class="it">${esc(byId[id].model)}<button data-unpick="${id}" title="移除">×</button></span>`).join("") +
+    `<button class="go" id="goCmp" ${state.picked.length < 2 ? "disabled" : ""}>並排比較</button><button class="clr" id="clrCmp">清除</button>`;
+}
+
+function render() {
+  renderTypeSeg(); renderPanels(); renderMenu(); renderChips(); renderResults(); renderCompareBar();
+}
+
+/* ===================== detail & compare ===================== */
+function specRows(r) {
+  // [section, label, value]; value: string | array | null
+  const rows = [
+    ["基本", "型號", r.model], ["基本", "類型", r.type], ["基本", "晶片廠", r.vendor], ["基本", "晶片組", r.chipset],
+  ];
+  if (r.type === "MCU") rows.push(["基本", "MCU core", r.core]);
+  rows.push(["基本", "封裝", r.pkg], ["基本", "尺寸", r.size]);
+  for (const [k, v] of Object.entries(r.raw)) rows.push(["規格", k, v]);
+  rows.push(["篩選用（整理後）", "介面（合併）", r.iface]);
+  return rows;
+}
+const cell = v => Array.isArray(v) ? (v.length ? esc(v.join(" / ")) : dash) : (v == null || v === "" ? dash : esc(v).replace(/\n/g, "<br>"));
+
+function openDetail(id) {
+  const r = DATA.find(x => x.id === id);
+  let sec = "";
+  const body = specRows(r).map(([s, k, v]) => {
+    const head = s !== sec ? `<tr class="sec"><th colspan="2">${esc(s)}</th></tr>` : "";
+    sec = s;
+    return head + `<tr><th>${esc(k)}</th><td>${cell(v)}</td></tr>`;
+  }).join("");
+  const picked = state.picked.includes(id);
+  $("#overlay").innerHTML = `<div class="scrim" data-close></div>
+    <div class="drawer" role="dialog" aria-label="${esc(r.model)} 規格">
+      <div class="drawer-h"><span class="model">${esc(r.model)}</span><span class="badge ${r.type}">${r.type}</span><span class="sp"></span>
+        <button class="link" data-pick-btn="${id}">${picked ? "移出比較" : "加入比較"}</button>
+        <button class="close" data-close aria-label="關閉">×</button></div>
+      <div class="drawer-b"><table class="spec">${body}</table></div></div>`;
+}
+
+function openCompare() {
+  const items = state.picked.map(id => DATA.find(r => r.id === id));
+  // union of labels, keeping first-seen order
+  const labels = [];
+  const maps = items.map(r => {
+    const m = new Map();
+    for (const [, k, v] of specRows(r)) { m.set(k, v); if (!labels.includes(k) && k !== "型號") labels.push(k); }
+    return m;
+  });
+  const norm = v => Array.isArray(v) ? v.join("/") : (v ?? "");
+  const rows = labels.map(k => {
+    const vals = maps.map(m => m.get(k));
+    const diff = new Set(vals.map(norm)).size > 1;
+    return `<tr class="${diff ? "diff" : "same"}" data-diff="${diff}"><th>${esc(k)}</th>${vals.map(v => `<td>${cell(v)}</td>`).join("")}</tr>`;
+  }).join("");
+  $("#overlay").innerHTML = `<div class="scrim" data-close></div>
+    <div class="modal" role="dialog" aria-label="模組比較">
+      <div class="modal-h"><b>並排比較</b><span class="legend"><span><i></i>規格不同</span></span><span class="sp"></span>
+        <label class="toggle"><input type="checkbox" id="onlyDiff">只看差異</label>
+        <button class="close" data-close aria-label="關閉">×</button></div>
+      <div class="modal-b"><table class="cmp"><thead><tr><th></th>${items.map(r =>
+        `<th><span class="model">${esc(r.model)}</span> <span class="badge ${r.type}">${r.type}</span></th>`).join("")}</tr></thead>
+        <tbody>${rows}</tbody></table></div></div>`;
+}
+const closeOverlay = () => { $("#overlay").innerHTML = ""; };
+
+/* ===================== events ===================== */
+function togglePick(id) {
+  const i = state.picked.indexOf(id);
+  if (i >= 0) state.picked.splice(i, 1);
+  else if (state.picked.length < MAX_CMP) state.picked.push(id);
+  else { flash(`最多比較 ${MAX_CMP} 顆`); return false; }
+  return true;
+}
+function flash(msg) {
+  const el = document.createElement("div");
+  el.textContent = msg;
+  el.style.cssText = "position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#1c2330;color:#fff;padding:8px 14px;border-radius:8px;z-index:60;font-size:13px";
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1600);
+}
+function parseOpt(key, raw) {
+  const f = FDEF[key];
+  if (f.kind === "bool") return true;
+  return f.opts.find(o => optKey(o) === raw);
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button, [data-id], label[data-stop], [data-close]");
+  if (!t) return;
+
+  // add-filter menu
+  if (t.id === "addBtn") { const m = $("#addMenu"); m.hidden = !m.hidden; return; }
+  if (t.dataset.add) {
+    const k = t.dataset.add;
+    state.active.push(k);
+    const f = FDEF[k];
+    state.sel[k] = (f.kind === "all" || f.kind === "any") ? new Set() : null;
+    $("#addMenu").hidden = true;
+    render();
+    return;
+  }
+  // option pills
+  if (t.classList.contains("opt")) {
+    const k = t.dataset.k, f = FDEF[k], o = parseOpt(k, t.dataset.o);
+    if (f.kind === "all" || f.kind === "any") { const s = state.sel[k]; s.has(o) ? s.delete(o) : s.add(o); }
+    else if (f.kind === "bool") state.sel[k] = state.sel[k] === true ? null : true;
+    else state.sel[k] = state.sel[k] != null && optKey(state.sel[k]) === optKey(o) ? null : o;
+    render(); return;
+  }
+  if (t.dataset.rm) { const k = t.dataset.rm; state.active = state.active.filter(x => x !== k); delete state.sel[k]; render(); return; }
+  if (t.dataset.chip) {
+    const k = t.dataset.chip;
+    if (k === "q") { state.q = ""; $("#q").value = ""; }
+    else if (k === "type") state.type = "all";
+    else if (state.sel[k] instanceof Set) state.sel[k].delete(parseOpt(k, t.dataset.o));
+    else state.sel[k] = null;
+    render(); return;
+  }
+  if (t.id === "clearAll") { state.active = []; state.sel = {}; state.q = ""; state.type = "all"; $("#q").value = ""; render(); return; }
+  if (t.dataset.t) { state.type = t.dataset.t; render(); return; }
+  if (t.dataset.v) { state.view = t.dataset.v; [...$("#viewSeg").children].forEach(b => b.classList.toggle("on", b === t)); renderResults(); return; }
+
+  // compare
+  if (t.matches("label[data-stop]")) return;          // checkbox handles itself via change
+  if (t.dataset.unpick) { togglePick(t.dataset.unpick); renderResults(); renderCompareBar(); return; }
+  if (t.id === "goCmp") { openCompare(); return; }
+  if (t.id === "clrCmp") { state.picked = []; renderResults(); renderCompareBar(); return; }
+  if (t.dataset.pickBtn) { togglePick(t.dataset.pickBtn); renderResults(); renderCompareBar(); openDetail(t.dataset.pickBtn); return; }
+
+  // overlay
+  if (t.hasAttribute("data-close")) { closeOverlay(); return; }
+  if (t.dataset.id) { openDetail(t.dataset.id); return; }
+});
+
+document.addEventListener("change", e => {
+  const id = e.target.dataset.pick;
+  if (id) { if (!togglePick(id)) e.target.checked = false; renderResults(); renderCompareBar(); }
+  if (e.target.id === "onlyDiff") document.querySelectorAll(".cmp tbody tr").forEach(tr => { tr.hidden = e.target.checked && tr.dataset.diff !== "true"; });
+});
+
+// close the add menu when clicking elsewhere
+document.addEventListener("mousedown", e => {
+  if (!e.target.closest(".add-wrap")) $("#addMenu").hidden = true;
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeOverlay(); $("#addMenu").hidden = true; } });
+
+let qTimer;
+$("#q").addEventListener("input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value.trim(); render(); }, 120); });
+$("#sort").addEventListener("change", e => { state.sort = e.target.value; renderResults(); });
+
+$("#snap").textContent = SNAPSHOT;
+render();
+</script>
+</body>
+</html>
