@@ -253,6 +253,17 @@ const fmtKB = kb => kb == null ? null : kb >= 1024 ? `${+(kb / 1024).toFixed(1)}
 const fmtRate = m => m == null ? null : m >= 1000 ? `${+(m / 1000).toFixed(1)} Gbps` : `${m} Mbps`;
 const fmtTemp = t => `${t[0]} ~ ${t[1] > 0 ? "+" : ""}${t[1]} °C`;
 const tempsStr = r => r.temps.length ? r.temps.map(fmtTemp).join("；") : null;
+// interface summary: RF shows Wi-Fi / Bluetooth separately, MCU shows 接口類型
+function ifaceText(r, max = 99) {
+  const cut = a => a.slice(0, max).join(", ") + (a.length > max ? " …" : "");
+  if (r.type === "RF") {
+    const parts = [];
+    if (r.wifiIf && r.wifiIf.length) parts.push(`Wi-Fi: ${cut(r.wifiIf)}`);
+    if (r.btIf && r.btIf.length) parts.push(`BT: ${cut(r.btIf)}`);
+    return parts.join("；") || null;
+  }
+  return r.mcuIf && r.mcuIf.length ? cut(r.mcuIf) : null;
+}
 const bandShort = b => b.map(x => x.replace(" GHz", "")).join(" / ") + (b.some(x => /GHz/.test(x)) ? "" : "");
 
 // Wi-Fi generation rank used for sorting
@@ -280,8 +291,6 @@ const FILTERS = [
     opts: [[0, 70], [-20, 70], [-20, 80], [-30, 85], [-40, 85], [-40, 105]], fmt: v => `涵蓋 ${fmtTemp(v)}` },
   { key: "certs", label: "認證", kind: "all", scope: "common", get: r => r.certs,
     order: ["CE", "FCC", "IC", "SRRC", "RCM", "TELEC", "JATE", "KC", "Anatel", "UKCA", "RoHS", "Bluetooth", "Thread", "Matter", "Wi-SUN FAN 1.1"] },
-  { key: "iface", label: "介面", kind: "all", scope: "common", get: r => r.iface,
-    order: ["PCIe", "SDIO", "USB", "UART", "SPI", "I2C", "I2S", "PCM", "ADC", "PWM", "GPIO"] },
   { key: "vendor", label: "晶片廠", kind: "any", scope: "common", get: r => r.vendor ? [r.vendor] : [] },
   { key: "pkg", label: "封裝", kind: "any", scope: "common", get: r => r.pkg ? [r.pkg] : [], order: ["LCC", "LGA", "M.2"] },
   { key: "rate", label: "最高速率", kind: "min", scope: "common", get: r => r.rate,
@@ -291,6 +300,10 @@ const FILTERS = [
   { key: "bw", label: "最大帶寬", kind: "min", scope: "RF", get: r => r.bw, opts: [40, 80, 160, 320], fmt: v => `≥ ${v} MHz` },
   { key: "dbs", label: "雙頻並發（DBS/HBS）", kind: "all", scope: "RF", get: r => r.dbs || [] },
   { key: "os", label: "作業系統", kind: "all", scope: "RF", get: r => r.os || [], order: ["Linux", "Android", "Windows 11"] },
+  { key: "wifiIf", label: "Wi-Fi 介面", kind: "all", scope: "RF", get: r => r.wifiIf || [],
+    order: ["PCIe", "SDIO", "USB", "SPI", "UART", "I2C", "SPI (Zigbee)"] },
+  { key: "btIf", label: "藍牙介面", kind: "all", scope: "RF", get: r => r.btIf || [],
+    order: ["UART", "USB", "PCM", "I2S", "SPI", "SLIMbus"] },
   // MCU only
   { key: "flash", label: "Flash", kind: "min", scope: "MCU", get: r => r.flash,
     opts: [512, 1024, 2048, 4096, 8192, 16384], fmt: v => `≥ ${fmtKB(v)}` },
@@ -298,6 +311,8 @@ const FILTERS = [
     opts: [64, 256, 512, 1024], fmt: v => `≥ ${fmtKB(v)}` },
   { key: "psram", label: "pSRAM", kind: "bool", scope: "MCU", get: r => r.psram, fmt: () => "需要 pSRAM" },
   { key: "ant", label: "天線形式", kind: "any", scope: "MCU", get: r => r.ant || [] },
+  { key: "mcuIf", label: "接口類型", kind: "all", scope: "MCU", get: r => r.mcuIf || [],
+    order: ["UART", "SPI", "I2C", "I2S", "ADC", "DAC", "PWM", "GPIO", "USB", "SDIO", "QSPI", "PDM", "SWD", "JTAG"] },
 ];
 const FDEF = Object.fromEntries(FILTERS.map(f => [f.key, f]));
 
@@ -460,7 +475,7 @@ function cardHTML(r) {
   const rows = [
     ["封裝", [r.pkg, r.size].filter(Boolean).join(" · ") || null],
     ["溫度", tempsStr(r)],
-    ["介面", r.iface.length ? r.iface.slice(0, 6).join(", ") + (r.iface.length > 6 ? " …" : "") : null],
+    [r.type === "RF" ? "介面" : "接口", ifaceText(r, 6)],
     r.type === "RF"
       ? ["Wi-Fi", [r.mimo, r.bw ? `${r.bw} MHz` : null, fmtRate(r.rate)].filter(Boolean).join(" · ") || null]
       : ["記憶體", [r.flash ? `Flash ${fmtKB(r.flash)}` : null, r.sram ? `SRAM ${fmtKB(r.sram)}` : null, r.psram ? "pSRAM" : null].filter(Boolean).join(" · ") || null],
@@ -475,7 +490,7 @@ function cardHTML(r) {
 }
 
 function tableHTML(list) {
-  const head = ["型號", "類型", "晶片廠 · 晶片組", "協議", "頻段", "藍牙", "溫度", "封裝", "尺寸", "介面"];
+  const head = ["型號", "類型", "晶片廠 · 晶片組", "協議", "頻段", "藍牙", "溫度", "封裝", "尺寸", "介面／接口"];
   const body = list.map(r => `<tr data-id="${r.id}">
       <td><span class="model" style="font-size:13px">${esc(r.model)}</span></td>
       <td><span class="badge ${r.type}">${r.type}</span></td>
@@ -486,7 +501,7 @@ function tableHTML(list) {
       <td>${esc(tempsStr(r)) || dash}</td>
       <td>${esc(r.pkg) || dash}</td>
       <td>${esc(r.size) || dash}</td>
-      <td class="wrap">${join(r.iface, ", ")}</td></tr>`).join("");
+      <td class="wrap">${esc(ifaceText(r)) || dash}</td></tr>`).join("");
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -525,7 +540,6 @@ function specRows(r) {
   if (r.type === "MCU") rows.push(["基本", "MCU core", r.core]);
   rows.push(["基本", "封裝", r.pkg], ["基本", "尺寸", r.size]);
   for (const [k, v] of Object.entries(r.raw)) rows.push(["規格", k, v]);
-  rows.push(["篩選用（整理後）", "介面（合併）", r.iface]);
   return rows;
 }
 const cell = v => Array.isArray(v) ? (v.length ? esc(v.join(" / ")) : dash) : (v == null || v === "" ? dash : esc(v).replace(/\n/g, "<br>"));
